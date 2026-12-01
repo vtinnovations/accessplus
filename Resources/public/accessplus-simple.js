@@ -24,12 +24,42 @@
         leicht: 'Leichte Sprache'
     };
     var NOTE = 'KI-Entwurf, von Menschen geprüft. Keine zertifizierte Leichte Sprache.';
+    // Widget UI strings. German defaults; overridden per page language by the
+    // data-i18n payload (see applyI18n / SimpleSwitchInjector).
+    var UI = {
+        back_btn: 'Zur Alltagssprache',
+        button_label: 'Sprache: %s',
+        embed_heading: 'Sprache'
+    };
+
+    /* Merge the localized strings from the data-i18n payload over the German
+       defaults. Only values that are present win, so a missing key stays German and
+       the switch keeps working if the payload is absent or malformed. */
+    function applyI18n(raw) {
+        if (!raw) {
+            return;
+        }
+        var d;
+        try {
+            d = JSON.parse(raw);
+        } catch (e) {
+            return;
+        }
+        if (d && d.labels) {
+            Object.keys(LABELS).forEach(function (k) { if (d.labels[k]) { LABELS[k] = d.labels[k]; } });
+        }
+        if (d && d.ui) {
+            if (d.ui.note) { NOTE = d.ui.note; }
+            Object.keys(UI).forEach(function (k) { if (d.ui[k]) { UI[k] = d.ui[k]; } });
+        }
+    }
 
     function init() {
         var root = document.getElementById('accessplus-simple-root');
         if (!root) {
             return;
         }
+        applyI18n(root.getAttribute('data-i18n'));
 
         var cookieName = root.getAttribute('data-cookie') || 'accessplus_simple';
         var registers = (root.getAttribute('data-registers') || '').split(',').filter(Boolean);
@@ -66,7 +96,7 @@
 
         var off = document.createElement('button');
         off.type = 'button';
-        off.appendChild(document.createTextNode('Zur Alltagssprache'));
+        off.appendChild(document.createTextNode(UI.back_btn));
         off.addEventListener('click', function () { setRegister(''); });
         bar.appendChild(off);
 
@@ -82,7 +112,7 @@
         btn.type = 'button';
         btn.className = 'accessplus-simple-fab__btn';
         btn.setAttribute('aria-haspopup', 'true');
-        btn.appendChild(document.createTextNode('Sprache: ' + (LABELS[active] || 'Alltagssprache')));
+        btn.appendChild(document.createTextNode(String(UI.button_label).replace('%s', LABELS[active] || LABELS[''])));
 
         var menu = document.createElement('div');
         menu.className = 'accessplus-simple-menu';
@@ -144,7 +174,7 @@
             var box = document.createElement('div');
             box.className = 'accessplus-simple-embed';
             var h = document.createElement('h3');
-            h.appendChild(document.createTextNode('Sprache'));
+            h.appendChild(document.createTextNode(UI.embed_heading));
             box.appendChild(h);
 
             options.forEach(function (reg) {

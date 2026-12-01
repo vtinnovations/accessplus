@@ -29,6 +29,11 @@ namespace VTInnovations\AccessPlus\State;
 final class SiteStatus
 {
     /**
+     * $licenseIsDemo mirrors the signed `license_is_demo` flag (true only when
+     * the document carries exactly `true`). A demo is a time-limited Pro whose
+     * package is `pro`, so this flag — not the package string — is what makes
+     * {@see isDemo()} true and {@see isFullyLicensed()} false for it.
+     *
      * @param list<string> $signedDomains    exact host set as signed by the service
      * @param list<string> $configuredDomains exact hosts configured on this root
      */
@@ -50,6 +55,7 @@ final class SiteStatus
         private readonly string $licenseKey,
         public readonly ?int $refreshRequiredAt = null,
         public readonly ?int $graceUntil = null,
+        public readonly bool $licenseIsDemo = false,
     ) {
     }
 
@@ -134,6 +140,7 @@ final class SiteStatus
         string $licenseKey,
         ?int $refreshRequiredAt = null,
         ?int $graceUntil = null,
+        bool $licenseIsDemo = false,
     ): self {
         return new self(
             $rootId,
@@ -153,6 +160,7 @@ final class SiteStatus
             $licenseKey,
             $refreshRequiredAt,
             $graceUntil,
+            $licenseIsDemo,
         );
     }
 
@@ -177,26 +185,34 @@ final class SiteStatus
     }
 
     /**
-     * True for the deliberately limited package: a real activated, signed
-     * licence that is restricted to the Demo entitlement (bounded ALT
+     * True for the deliberately limited Demo entitlement (bounded ALT
      * generation, bounded page scanning, truncated axe results) rather than the
-     * full Access+ feature set. See {@see \VTInnovations\AccessPlus\State\SiteStatusProvider}
+     * full Access+ feature set. A licence is a demo when EITHER:
+     *   - the signed `license_is_demo` flag is exactly `true` (a demo is a
+     *     time-limited Pro, so its package is `pro`), or
+     *   - the package is the legacy `demo` string.
+     * Nothing else makes a licence a demo — not the term, lifetime, expiry or
+     * a free-fallback flag. See {@see \VTInnovations\AccessPlus\State\SiteStatusProvider}
      * for the accepted package vocabulary.
      */
     public function isDemo(): bool
     {
-        return $this->state === SiteState::Active && $this->package === 'demo';
+        return $this->state === SiteState::Active
+            && ($this->licenseIsDemo || $this->package === 'demo');
     }
 
     /**
-     * True only for an active Pro package (Yearly or Lifetime — the two are
-     * distinguished solely by {@see $lifetime} / {@see $expiresAt}, never by a
-     * separate package identifier). Every feature outside the three Demo
-     * allowances must gate on this, not on {@see isActive()}.
+     * True only for an active, NON-demo Pro package (Yearly or Lifetime — the
+     * two are distinguished solely by {@see $lifetime} / {@see $expiresAt},
+     * never by a separate package identifier). A `pro` package flagged
+     * `license_is_demo` is a Demo, not Pro. Every feature outside the three
+     * Demo allowances must gate on this, not on {@see isActive()}.
      */
     public function isFullyLicensed(): bool
     {
-        return $this->state === SiteState::Active && $this->package === 'pro';
+        return $this->state === SiteState::Active
+            && $this->package === 'pro'
+            && !$this->licenseIsDemo;
     }
 
     /**

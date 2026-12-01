@@ -24,7 +24,7 @@
   var KEY = 'accessplus_prefs';
   var prefs = {};
   var enabled = [];
-  var root, panel, dyn, dynSheet, mag, guide, hovered;
+  var root, panel, dyn, dynSheet, mag, guide, hovered, ttsUtterance;
 
   var LABELS = {
     profile_epilepsy: 'Epilepsie-sicherer Modus', profile_lowvision: 'Sehbehinderten-Modus', profile_adhd: 'ADHS-freundlicher Modus',
@@ -36,12 +36,25 @@
     readingguide: 'Lesehilfe', tts: 'Vorlesen', focushighlight: 'Fokus hervorheben', hoverhighlight: 'Hover hervorheben',
     textalign: 'Textausrichtung', color_text: 'Textfarbe', color_title: 'Titelfarbe', color_link: 'Linkfarbe', color_bg: 'Hintergrundfarbe'
   };
+  // [default title, feature ids, group key]. The group key maps onto the localized
+  // titles delivered via data-i18n; the default title is the fallback.
   var GROUPS = [
-    ['Modi', ['profile_epilepsy', 'profile_lowvision', 'profile_adhd']],
-    ['Lesen', ['contentscale', 'fontsize', 'lineheight', 'letterspacing', 'readablefont', 'dyslexiafont', 'highlighttitles', 'highlightlinks', 'bionic', 'linknav']],
-    ['Orientierung', ['darkcontrast', 'lightcontrast', 'highcontrast', 'monochrome', 'stopanim', 'mutesound', 'bigcursor', 'hideimages', 'readingguide', 'tts', 'focushighlight', 'hoverhighlight', 'textalign']],
-    ['Farben', ['color_text', 'color_title', 'color_link', 'color_bg']]
+    ['Modi', ['profile_epilepsy', 'profile_lowvision', 'profile_adhd'], 'profiles'],
+    ['Lesen', ['contentscale', 'fontsize', 'lineheight', 'letterspacing', 'readablefont', 'dyslexiafont', 'highlighttitles', 'highlightlinks', 'bionic', 'linknav'], 'reading'],
+    ['Orientierung', ['darkcontrast', 'lightcontrast', 'highcontrast', 'monochrome', 'stopanim', 'mutesound', 'bigcursor', 'hideimages', 'readingguide', 'tts', 'focushighlight', 'hoverhighlight', 'textalign'], 'orientation'],
+    ['Farben', ['color_text', 'color_title', 'color_link', 'color_bg'], 'colors']
   ];
+  // Widget UI strings. German defaults; overridden per page language by the
+  // data-i18n payload (see applyI18n / OverlayInjectionListener).
+  var UI = {
+    title: 'Anzeige-Einstellungen',
+    note: 'Komfort-Optionen für die Darstellung. Kein Ersatz für barrierefreie Inhalte.',
+    close: 'Schließen', reset: 'Alles zurücksetzen', standard: 'Standard',
+    step_dec: '%s verringern', step_inc: '%s erhöhen', linknav_placeholder: 'Link wählen …',
+    align_left: 'Links', align_center: 'Mitte', align_right: 'Rechts',
+    tts_hint: 'Markieren Sie Text oder klicken Sie ein Element an, um es vorlesen zu lassen.',
+    mute_hint: 'Medien werden stummgeschaltet.'
+  };
   var CLASSMAP = {
     readablefont: 'accessplus-readfont', dyslexiafont: 'accessplus-dysfont', highlighttitles: 'accessplus-hltitles',
     highlightlinks: 'accessplus-hllinks', highcontrast: 'accessplus-highcontrast', darkcontrast: 'accessplus-dark',
@@ -68,8 +81,7 @@
   var FONT_MODES = ['readablefont', 'dyslexiafont'];
   var EXCLUSIVE = [CONTRAST_MODES, FONT_MODES];
 
-  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); }
-  else { init(); }
+  // init() is started at the very end of this file — see there.
 
   function init() {
     if (document.getElementById('accessplus-overlay-btn')) { return; }
@@ -85,6 +97,7 @@
     if (/^#[0-9a-f]{3,6}$/i.test(color || '')) { root.style.setProperty('--accessplus-accent', color); }
     var pos = root.getAttribute('data-position') || 'bottomright';
     root.classList.add('pos-' + (POS.indexOf(pos) !== -1 ? pos : 'bottomright'));
+    applyI18n(root.getAttribute('data-i18n'));
     /* A <style> element filled from script counts as an INLINE style block: on a site
        whose Content-Security-Policy omits 'unsafe-inline' the browser drops it without
        an error, and every option built in buildDyn() (background, text/title/link
@@ -115,6 +128,11 @@
   function ishex(v) { return /^#[0-9a-f]{3,6}$/i.test(v); }
 
   function applyAll() {
+    motionBegin();
+    try { applyAllInner(); } finally { motionEnd(); }
+  }
+
+  function applyAllInner() {
     // Safety net: never more than one of a mutually exclusive group active at once.
     EXCLUSIVE.forEach(function (group) {
       var on = group.filter(function (m) { return prefs[m]; });
@@ -130,7 +148,9 @@
     try { document.body.style.zoom = prefs.contentscale ? String(1 + prefs.contentscale * 0.1) : ''; } catch (e) { /* ignore */ }
     buildDyn();
     applyMedia();
+    applyMotion(!!prefs.stopanim);
     applyBionic(!!prefs.bionic);
+    stopTtsIfOff();
     if (mag && !prefs.magnifier) { mag.style.display = 'none'; }
     if (guide) {
       if (prefs.readingguide) { guide.style.display = 'block'; if (!guide.style.top) { guide.style.top = '45vh'; } }
@@ -187,13 +207,26 @@
   function buildDyn() {
     // Must happen here, not in applyAll(): the colour swatches call buildDyn()
     // directly, so this is the one place every route passes through.
-    markBackgroundSurfaces(ishex(prefs.color_bg));
+    motionBegin();
+    try { markBackgroundSurfaces(ishex(prefs.color_bg)); } finally { motionEnd(); }
     var c = '';
     if (prefs.lineheight) { c += 'body,p,li,td,dd,blockquote{line-height:' + (1.4 + prefs.lineheight * 0.35).toFixed(2) + ' !important;}'; }
     if (prefs.letterspacing) { c += 'body,p,li,td,a,span{letter-spacing:' + (prefs.letterspacing * 0.06).toFixed(2) + 'em !important;}'; }
     if (ishex(prefs.color_text)) { c += 'body,p,li,span,td{color:' + prefs.color_text + ' !important;}'; }
-    if (ishex(prefs.color_title)) { c += 'h1,h2,h3,h4,h5,h6{color:' + prefs.color_title + ' !important;}'; }
-    if (ishex(prefs.color_link)) { c += 'a{color:' + prefs.color_link + ' !important;}'; }
+    /* Themes often colour headings and button links through a class with !important
+       (e.g. `.cta-title{color:… !important}`), which beats a bare `h3`/`a` rule. The
+       second selector adds an ID-level weight via :not(#…) so the chosen colour wins
+       over class-based theme rules; it is scoped to body, so the widget is untouched. */
+    if (ishex(prefs.color_title)) {
+      c += 'h1,h2,h3,h4,h5,h6{color:' + prefs.color_title + ' !important;}';
+      c += 'body h1:not(#accessplus-overlay-root),body h2:not(#accessplus-overlay-root),body h3:not(#accessplus-overlay-root),'
+        + 'body h4:not(#accessplus-overlay-root),body h5:not(#accessplus-overlay-root),body h6:not(#accessplus-overlay-root)'
+        + '{color:' + prefs.color_title + ' !important;}';
+    }
+    if (ishex(prefs.color_link)) {
+      c += 'a{color:' + prefs.color_link + ' !important;}';
+      c += 'body a:not(#accessplus-overlay-root){color:' + prefs.color_link + ' !important;}';
+    }
     if (ishex(prefs.color_bg)) {
       c += 'html,body{background-color:' + prefs.color_bg + ' !important;}';
       c += '.accessplus-bg-surface{background-color:' + prefs.color_bg + ' !important;}';
@@ -205,11 +238,147 @@
   function applyMedia() {
     var media = document.querySelectorAll('audio,video');
     for (var i = 0; i < media.length; i++) {
-      if (prefs.mutesound) { try { media[i].muted = true; } catch (e) { /* ignore */ } }
-      else { try { media[i].muted = false; } catch (e2) { /* ignore */ } }
+      setNativeMute(media[i], !!prefs.mutesound);
       if (prefs.stopanim) { try { media[i].pause(); media[i].autoplay = false; } catch (e3) { /* ignore */ } }
     }
+    var frames = document.querySelectorAll('iframe');
+    for (var f = 0; f < frames.length; f++) { setFrameMute(frames[f], !!prefs.mutesound); }
   }
+
+  /* ── Mute sounds ─────────────────────────────────────────────────
+     Covers native <audio>/<video> (also inside same-origin iframes) and the
+     common cross-origin video players (YouTube, Vimeo) through their official
+     postMessage APIs. Media and players added later (lazy embeds, click-to-play
+     players that create the iframe on demand) are caught by a MutationObserver
+     and a capturing 'play' listener. Only what this widget muted is unmuted
+     again, so a site's own muted autoplay/background video keeps its state. */
+  var mutedByUs = (typeof WeakSet === 'function') ? new WeakSet() : null;
+  function markMuted(m, v) {
+    if (mutedByUs) { if (v) { mutedByUs.add(m); } else { mutedByUs['delete'](m); } }
+    else { m._accessplusMuted = v; }
+  }
+  function wasMutedByUs(m) { return mutedByUs ? mutedByUs.has(m) : !!m._accessplusMuted; }
+
+  function setNativeMute(m, want) {
+    try {
+      if (want) { if (!m.muted) { m.muted = true; markMuted(m, true); } }
+      else if (wasMutedByUs(m)) { m.muted = false; markMuted(m, false); }
+    } catch (e) { /* ignore */ }
+  }
+
+  function playerKind(src) {
+    var u;
+    try { u = new URL(src, location.href); } catch (e) { return null; }
+    var h = u.hostname.replace(/^www\./, '').replace(/^m\./, '');
+    if ((h === 'youtube.com' || h === 'youtube-nocookie.com') && u.pathname.indexOf('/embed/') === 0) { return { type: 'youtube', url: u }; }
+    if (h === 'player.vimeo.com' && u.pathname.indexOf('/video/') === 0) { return { type: 'vimeo', url: u }; }
+    return null;
+  }
+
+  function postToFrame(fr, msg, origin) {
+    try { if (fr.contentWindow) { fr.contentWindow.postMessage(msg, origin); } } catch (e) { /* ignore */ }
+  }
+
+  /* Players accept commands only once they are ready, so each command is sent
+     right away, again on 'load', and a few times after that. A later toggle
+     cancels the pending retries of an earlier one. */
+  function sendPlayerCommand(fr, kind, mute) {
+    var origin = kind.url.origin;
+    var send = function () {
+      if (kind.type === 'youtube') {
+        postToFrame(fr, JSON.stringify({ event: 'command', func: mute ? 'mute' : 'unMute', args: [] }), origin);
+      } else {
+        // setMuted keeps the visitor's volume, so unmuting restores it exactly.
+        postToFrame(fr, JSON.stringify({ method: 'setMuted', value: mute }), origin);
+      }
+    };
+    (fr._accessplusTimers || []).forEach(clearTimeout);
+    fr._accessplusTimers = [250, 1000, 2500, 5000].map(function (ms) { return setTimeout(send, ms); });
+    send();
+    if (!fr._accessplusLoadHook) {
+      fr._accessplusLoadHook = true;
+      fr.addEventListener('load', function () {
+        var k = playerKind(fr.getAttribute('src') || '');
+        if (k && (prefs.mutesound || fr._accessplusMutedPlayer)) { sendPlayerCommand(fr, k, !!prefs.mutesound); }
+      });
+    }
+  }
+
+  function setFrameMute(fr, want) {
+    if (!fr || fr.closest('#accessplus-overlay-root')) { return; }
+    // Same-origin frame: treat its native media like our own.
+    var doc = null;
+    try { doc = fr.contentDocument; } catch (e) { doc = null; }
+    if (doc && doc.querySelectorAll) {
+      var inner = doc.querySelectorAll('audio,video');
+      for (var i = 0; i < inner.length; i++) { setNativeMute(inner[i], want); }
+    }
+    var src = fr.getAttribute('src') || '';
+    var kind = src ? playerKind(src) : null;
+    if (!kind) { return; }
+    if (want) {
+      // YouTube ignores postMessage commands unless the embed was created with
+      // enablejsapi=1. Add it (and mute=1, so the reload starts silent) — this
+      // reloads the player once; embeds that already have the API stay untouched.
+      if (kind.type === 'youtube' && kind.url.searchParams.get('enablejsapi') !== '1') {
+        kind.url.searchParams.set('enablejsapi', '1');
+        kind.url.searchParams.set('mute', '1');
+        fr.setAttribute('src', kind.url.toString());
+      }
+      fr._accessplusMutedPlayer = true;
+      sendPlayerCommand(fr, kind, true);
+    } else if (fr._accessplusMutedPlayer) {
+      fr._accessplusMutedPlayer = false;
+      sendPlayerCommand(fr, kind, false);
+    }
+  }
+
+  function watchMedia() {
+    // Media events do not bubble, but they do pass the capture phase.
+    document.addEventListener('play', function (e) {
+      var t = e.target;
+      if (prefs.mutesound && t && (t.tagName === 'VIDEO' || t.tagName === 'AUDIO')) { setNativeMute(t, true); }
+    }, true);
+    if (typeof MutationObserver !== 'function') { return; }
+    new MutationObserver(function (records) {
+      if (!prefs.mutesound) { return; }
+      for (var r = 0; r < records.length; r++) {
+        var rec = records[r];
+        if (rec.type === 'attributes') {
+          if (rec.target.tagName === 'IFRAME') { setFrameMute(rec.target, true); }
+          else { setNativeMute(rec.target, true); }
+          continue;
+        }
+        for (var n = 0; n < rec.addedNodes.length; n++) {
+          var node = rec.addedNodes[n];
+          if (node.nodeType !== 1) { continue; }
+          var list = (/^(IFRAME|VIDEO|AUDIO)$/.test(node.tagName)) ? [node] : [];
+          if (node.querySelectorAll) { list = list.concat([].slice.call(node.querySelectorAll('iframe,video,audio'))); }
+          list.forEach(function (m) {
+            if (m.tagName === 'IFRAME') {
+              setFrameMute(m, true);
+              // Same-origin frames fill their document after insertion.
+              m.addEventListener('load', function () { if (prefs.mutesound) { setFrameMute(m, true); } });
+            } else { setNativeMute(m, true); }
+          });
+        }
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+  }
+
+  /* Merge the localized strings from the data-i18n payload over the German
+     defaults. Only values that are present win, so a missing key stays German and
+     the widget keeps working if the payload is absent or malformed. */
+  function applyI18n(raw) {
+    if (!raw) { return; }
+    var d;
+    try { d = JSON.parse(raw); } catch (e) { return; }
+    if (d && d.labels) { Object.keys(d.labels).forEach(function (k) { if (d.labels[k]) { LABELS[k] = d.labels[k]; } }); }
+    if (d && d.groups) { GROUPS.forEach(function (g) { if (d.groups[g[2]]) { g[0] = d.groups[g[2]]; } }); }
+    if (d && d.ui) { Object.keys(UI).forEach(function (k) { if (d.ui[k]) { UI[k] = d.ui[k]; } }); }
+  }
+  // Fill a "%s" placeholder in a stepper aria-label template with the control label.
+  function fmtStep(tpl, id) { return String(tpl || '').replace('%s', LABELS[id]); }
 
   /* ── DOM helpers ─────────────────────────────────────────────── */
   function el(tag, attrs, text) {
@@ -227,16 +396,16 @@
   function buildWidget() {
     var btn = el('button', { id: 'accessplus-overlay-btn', 'class': 'accessplus-btn', type: 'button',
       'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'accessplus-panel',
-      'aria-label': 'Anzeige-Einstellungen', title: 'Anzeige-Einstellungen' }, '⚙');
+      'aria-label': UI.title, title: UI.title }, '⚙');
 
-    panel = el('div', { 'class': 'accessplus-panel', id: 'accessplus-panel', role: 'dialog', 'aria-label': 'Anzeige-Einstellungen', hidden: 'hidden' });
+    panel = el('div', { 'class': 'accessplus-panel', id: 'accessplus-panel', role: 'dialog', 'aria-label': UI.title, hidden: 'hidden' });
     var head = el('div', { 'class': 'accessplus-panel-head' });
-    head.appendChild(el('h2', null, 'Anzeige-Einstellungen'));
-    var close = el('button', { type: 'button', 'class': 'accessplus-panel-close', 'aria-label': 'Schließen' }, '✕');
+    head.appendChild(el('h2', null, UI.title));
+    var close = el('button', { type: 'button', 'class': 'accessplus-panel-close', 'aria-label': UI.close }, '✕');
     close.addEventListener('click', function () { toggleOpen(btn); btn.focus(); });
     head.appendChild(close);
     panel.appendChild(head);
-    panel.appendChild(el('p', { 'class': 'accessplus-note' }, 'Komfort-Optionen für die Darstellung. Kein Ersatz für barrierefreie Inhalte.'));
+    panel.appendChild(el('p', { 'class': 'accessplus-note' }, UI.note));
 
     GROUPS.forEach(function (g) {
       var ids = g[1].filter(on);
@@ -245,7 +414,7 @@
       ids.forEach(function (id) { panel.appendChild(control(id)); });
     });
 
-    var reset = el('button', { 'class': 'accessplus-reset', type: 'button' }, 'Alles zurücksetzen');
+    var reset = el('button', { 'class': 'accessplus-reset', type: 'button' }, UI.reset);
     reset.addEventListener('click', function () { prefs = {}; save(); applyAll(); refreshControls(); });
     panel.appendChild(reset);
 
@@ -354,8 +523,8 @@
         });
       }
       save(); applyAll(); refreshControls();
-      if (id === 'tts' && prefs[id]) { toast('Markieren Sie Text oder klicken Sie ein Element an, um es vorlesen zu lassen.'); }
-      if (id === 'mutesound' && prefs[id]) { toast('Medien werden stummgeschaltet.'); }
+      if (id === 'tts' && prefs[id]) { toast(UI.tts_hint); }
+      if (id === 'mutesound' && prefs[id]) { toast(UI.mute_hint); }
     });
     r.appendChild(b);
     return r;
@@ -414,9 +583,9 @@
     var range = STEPPERS[id];
     var r = row(LABELS[id]);
     var grp = el('div', { 'class': 'accessplus-step' });
-    var minus = el('button', { type: 'button', 'aria-label': LABELS[id] + ' verringern' }, '−');
+    var minus = el('button', { type: 'button', 'aria-label': fmtStep(UI.step_dec, id) }, '−');
     var out = el('output', { 'data-step': id }, fmt(id));
-    var plus = el('button', { type: 'button', 'aria-label': LABELS[id] + ' erhöhen' }, '+');
+    var plus = el('button', { type: 'button', 'aria-label': fmtStep(UI.step_inc, id) }, '+');
     minus.addEventListener('click', function () { step(id, -1, range, out); });
     plus.addEventListener('click', function () { step(id, 1, range, out); });
     grp.appendChild(minus); grp.appendChild(out); grp.appendChild(plus);
@@ -429,12 +598,12 @@
     if (v === 0) { delete prefs[id]; } else { prefs[id] = v; }
     save(); applyAll(); out.textContent = fmt(id);
   }
-  function fmt(id) { var v = prefs[id] || 0; return v === 0 ? 'Standard' : (v > 0 ? '+' + v : String(v)); }
+  function fmt(id) { var v = prefs[id] || 0; return v === 0 ? UI.standard : (v > 0 ? '+' + v : String(v)); }
 
   function alignRow() {
     var r = row(LABELS.textalign);
     var grp = el('div', { 'class': 'accessplus-align' });
-    [['left', 'Links'], ['center', 'Mitte'], ['right', 'Rechts']].forEach(function (a) {
+    [['left', UI.align_left], ['center', UI.align_center], ['right', UI.align_right]].forEach(function (a) {
       var b = el('button', { type: 'button', 'data-align': a[0], 'aria-pressed': prefs.textalign === a[0] ? 'true' : 'false' }, a[1]);
       b.addEventListener('click', function () {
         prefs.textalign = prefs.textalign === a[0] ? '' : a[0];
@@ -466,7 +635,7 @@
       b.addEventListener('click', function () { prefs[id] = col; save(); buildDyn(); });
       sw.appendChild(b);
     });
-    var clear = el('button', { type: 'button', 'class': 'accessplus-swatch accessplus-clear' }, 'Standard');
+    var clear = el('button', { type: 'button', 'class': 'accessplus-swatch accessplus-clear' }, UI.standard);
     clear.addEventListener('click', function () { delete prefs[id]; save(); buildDyn(); });
     sw.appendChild(clear);
     wrap.appendChild(sw);
@@ -476,7 +645,7 @@
   function linkNavRow() {
     var r = row(LABELS.linknav);
     var sel = el('select', { 'aria-label': LABELS.linknav });
-    sel.appendChild(el('option', { value: '' }, 'Link wählen …'));
+    sel.appendChild(el('option', { value: '' }, UI.linknav_placeholder));
     var links = document.querySelectorAll('a[href]');
     var n = 0;
     for (var i = 0; i < links.length && n < 300; i++) {
@@ -511,6 +680,8 @@
 
   /* ── Runtime behaviours ──────────────────────────────────────── */
   function wireRuntime() {
+    watchMedia();
+    watchMotion();
     window.addEventListener('resize', clampPanel, { passive: true });
     window.addEventListener('orientationchange', function () { setTimeout(clampPanel, 100); });
 
@@ -525,8 +696,10 @@
       if (prefs.magnifier || prefs.hoverhighlight) {
         var t = document.elementFromPoint(e.clientX, e.clientY);
         if (prefs.hoverhighlight) {
+          motionBegin();
           if (hovered && hovered !== t) { hovered.classList.remove('accessplus-hovered'); }
           if (t && !t.closest('#accessplus-overlay-root')) { t.classList.add('accessplus-hovered'); hovered = t; }
+          motionEnd();
         }
         if (prefs.magnifier && t && !t.closest('#accessplus-overlay-root')) {
           var txt = (t.innerText || t.textContent || '').trim();
@@ -549,8 +722,287 @@
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(txt.substring(0, 1200));
       u.lang = document.documentElement.lang || 'de';
+      // Remember our own utterance; cancel() fires end/error on the previous one
+      // asynchronously, so only clear the reference if it is still this one.
+      ttsUtterance = u;
+      u.onend = u.onerror = function () { if (ttsUtterance === u) { ttsUtterance = null; } };
       window.speechSynthesis.speak(u);
     }, true);
+  }
+
+  /* Stop read-aloud once the visitor switches it off — by its own switch or by
+     "reset all" (both pass through applyAll). Only speech this widget started is
+     cancelled, so a site's own use of speechSynthesis is never cut off when some
+     other option is toggled. */
+  function stopTtsIfOff() {
+    if (prefs.tts || !ttsUtterance) { return; }
+    ttsUtterance = null;
+    try { if (window.speechSynthesis) { window.speechSynthesis.cancel(); } } catch (e) { /* ignore */ }
+  }
+
+  /* ── Stop animations (script-driven motion) ──────────────────────
+     The stylesheet only reaches CSS animations/transitions. Motion driven from
+     script is handled here, in three layers, all reversible:
+       1. Web Animations (element.animate()): infinite ones are paused, finite
+          ones jump to their end state — the same outcome the CSS rule gives.
+       2. Common libraries, through their own APIs: GSAP (infinite tweens only),
+          Swiper/Slick/Owl/Bootstrap/Flickity autoplay, Lottie,
+          SVG SMIL and <marquee>. Only what was running is stopped, and only that
+          is restarted when the option is switched off.
+       3. Anything else (hand-written setInterval rotators, typewriters, tickers,
+          auto sliders): a MutationObserver learns which elements change on their
+          own, repeatedly, without the visitor doing anything. While the option is
+          on, such a change is undone before it is painted (observer callbacks run
+          before the next frame). Only text content and the style/class attributes
+          are touched, never the node structure, so framework-managed DOM stays
+          intact. Changes that follow the visitor's own input, one-off updates
+          (AJAX, lazy loading, scroll reveals) and number-only changes (clocks,
+          counters, countdowns) are never blocked. */
+  var MOTION_WINDOW = 15000;   // auto-changes are remembered for this long (ms)
+  var MOTION_REPEATS = 2;      // this many recent auto-changes mark an element as animating
+  var INPUT_GRACE = 3000;      // changes this soon after visitor input count as user-driven
+  var CONTROL_GRACE = 1000;    // …but for an animating element only this long (its own slide transition)
+  var motionObs = null, motionDepth = 0, motionHist = null;
+  var lastInput = 0, inputEl = null, hoverEl = null, hoverAt = 0;
+  var motionOn = false, motionTimer = null, motionUndo = [], motionTouched = null;
+
+  function now() { return Date.now(); }
+
+  /* Wrap the overlay's own DOM writes: site changes queued before are handled
+     first, the overlay's own records are then dropped, so they are never
+     mistaken for site animation. Nested calls are counted. */
+  function motionBegin() {
+    if (motionObs && motionDepth === 0) { onMotionRecords(motionObs.takeRecords()); }
+    motionDepth++;
+  }
+  function motionEnd() {
+    motionDepth = Math.max(0, motionDepth - 1);
+    if (motionObs && motionDepth === 0) { motionObs.takeRecords(); }
+  }
+
+  function inWidget(n) { return !!(n && n.closest && n.closest('#accessplus-overlay-root')); }
+
+  function watchMotion() {
+    if (!on('stopanim') || typeof MutationObserver !== 'function' || typeof WeakMap !== 'function' || !document.body) { return; }
+    motionHist = new WeakMap();
+    var markInput = function (e) { if (!inWidget(e.target)) { lastInput = now(); inputEl = e.target; } };
+    ['pointerdown', 'mousedown', 'touchstart', 'keydown', 'wheel', 'input', 'change', 'scroll'].forEach(function (ev) {
+      document.addEventListener(ev, markInput, { capture: true, passive: true });
+    });
+    var markHover = function (e) { if (!inWidget(e.target)) { hoverEl = e.target; hoverAt = now(); } };
+    document.addEventListener('mouseover', markHover, { capture: true, passive: true });
+    document.addEventListener('mouseout', markHover, { capture: true, passive: true });
+    motionObs = new MutationObserver(onMotionRecords);
+    motionObs.observe(document.body, {
+      subtree: true, childList: true, characterData: true, characterDataOldValue: true,
+      attributes: true, attributeOldValue: true, attributeFilter: ['style', 'class']
+    });
+  }
+
+  /* Is `el` part of the widget the visitor just used (`x`)? True when one contains
+     the other, or `x` sits inside one of el's nearest ancestors — e.g. a slider's
+     arrow next to its track, a menu link next to its submenu. */
+  function related(el, x, levels) {
+    if (!x || x.nodeType !== 1) { return false; }
+    if (el.contains(x) || x.contains(el)) { return true; }
+    for (var p = el.parentElement, i = 0; p && i < levels && p !== document.body; p = p.parentElement, i++) {
+      if (p.contains(x)) { return true; }
+    }
+    return false;
+  }
+
+  /* A change the visitor caused is never held back: one-off changes right after
+     any input (AJAX results, form messages, opened panels) and hover menus. An
+     element already known to animate on its own is let through only when the
+     input was on or next to it (its slider arrows/dots), so a click elsewhere on
+     the page does not briefly restart a frozen rotator. */
+  function userDriven(el, t, animating) {
+    if (!animating && t - lastInput < INPUT_GRACE) { return true; }
+    if (animating && t - lastInput < CONTROL_GRACE && related(el, inputEl, 3)) { return true; }
+    return !animating && t - hoverAt < 1000 && related(el, hoverEl, 2);
+  }
+
+  function ownClassesOnly(oldV, newV) {
+    var strip = function (s) {
+      return String(s || '').split(/\s+/).filter(function (c) { return c && c.indexOf('accessplus-') !== 0; }).sort().join(' ');
+    };
+    return strip(oldV) === strip(newV);
+  }
+  function digitsOnly(a, b) { return a !== b && String(a).replace(/\d/g, '') === String(b).replace(/\d/g, ''); }
+  function textList(nodes) {
+    for (var i = 0; i < nodes.length; i++) { if (nodes[i].nodeType !== 3) { return null; } }
+    return [].map.call(nodes, function (n) { return n.data; }).join('');
+  }
+
+  function onMotionRecords(records) {
+    if (!records || !records.length || !motionHist) { return; }
+    var t = now(), undo = [], counted = [];
+    for (var r = 0; r < records.length; r++) {
+      var rec = records[r], el = rec.type === 'characterData' ? rec.target.parentElement : rec.target;
+      if (!el || el.nodeType !== 1 || inWidget(el)) { continue; }
+      var oldText = null, newText = null;
+      if (rec.type === 'attributes') {
+        if (rec.attributeName === 'class' && ownClassesOnly(rec.oldValue, el.getAttribute('class'))) { continue; }
+      } else if (rec.type === 'characterData') {
+        oldText = rec.oldValue; newText = rec.target.data;
+      } else {
+        // Structure is never undone: only a plain text swap (el.textContent = …).
+        oldText = textList(rec.removedNodes); newText = textList(rec.addedNodes);
+        if (oldText === null || newText === null || !rec.addedNodes.length) { continue; }
+      }
+      if (oldText !== null && (oldText === newText || digitsOnly(oldText, newText))) { continue; }
+      var h = (motionHist.get(el) || []).filter(function (x) { return t - x < MOTION_WINDOW; });
+      var animating = h.length >= MOTION_REPEATS;
+      if (userDriven(el, t, animating)) { continue; }
+      // One tick may touch several properties of one element: count it once.
+      if (counted.indexOf(el) === -1) { if (!h.length || t - h[h.length - 1] > 50) { h.push(t); } counted.push(el); }
+      motionHist.set(el, h);
+      if (motionOn && animating) { undo.push(rec); }
+    }
+    // Undo newest first so several changes in one batch unwind correctly.
+    for (var u = undo.length - 1; u >= 0; u--) { undoRecord(undo[u]); }
+    if (undo.length && motionObs) { motionObs.takeRecords(); }
+  }
+
+  function undoRecord(rec) {
+    try {
+      if (rec.type === 'characterData') { rec.target.data = rec.oldValue; return; }
+      if (rec.type === 'attributes') {
+        var el = rec.target, name = rec.attributeName, oldV = rec.oldValue;
+        if (name === 'class') {
+          // Keep the overlay's own classes (hover outline, background markers).
+          var own = String(el.getAttribute('class') || '').split(/\s+/).filter(function (c) { return c.indexOf('accessplus-') === 0; });
+          var base = String(oldV || '').split(/\s+/).filter(function (c) { return c && c.indexOf('accessplus-') !== 0; });
+          oldV = base.concat(own).join(' ');
+        }
+        if (oldV === null || oldV === '') { el.removeAttribute(name); } else { el.setAttribute(name, oldV); }
+        return;
+      }
+      var old = textList(rec.removedNodes) || '';
+      for (var i = 0; i < rec.addedNodes.length; i++) { rec.addedNodes[i].data = i === 0 ? old : ''; }
+    } catch (e) { /* ignore */ }
+  }
+
+  function applyMotion(want) {
+    if (want === motionOn) { return; }
+    motionOn = want;
+    if (want) {
+      motionTouched = (typeof WeakSet === 'function') ? new WeakSet() : null;
+      sweepMotion();
+      motionTimer = setInterval(sweepMotion, 1500);
+      return;
+    }
+    clearInterval(motionTimer); motionTimer = null;
+    var list = motionUndo; motionUndo = [];
+    for (var i = list.length - 1; i >= 0; i--) { try { list[i](); } catch (e) { /* ignore */ } }
+  }
+
+  // Stop each target once per activation; remember how to restart it.
+  function touchOnce(obj, stop, resume) {
+    if (!obj) { return; }
+    if (motionTouched) { if (motionTouched.has(obj)) { return; } motionTouched.add(obj); }
+    else { if (obj._accessplusStopped) { return; } obj._accessplusStopped = true; resume = chain(resume, function () { obj._accessplusStopped = false; }); }
+    try { stop(); motionUndo.push(resume); } catch (e) { /* ignore */ }
+  }
+  function chain(a, b) { return function () { a(); b(); }; }
+
+  function sweepMotion() {
+    if (!motionOn) { return; }
+    motionBegin();
+    try { sweepMotionInner(); } finally { motionEnd(); }
+  }
+
+  function sweepMotionInner() {
+    var $ = window.jQuery;
+
+    // 1. Web Animations (also covers animation libraries built on it).
+    if (typeof document.getAnimations === 'function') {
+      document.getAnimations().forEach(function (a) {
+        try {
+          if (a.playState !== 'running') { return; }
+          if (a.effect && a.effect.target && inWidget(a.effect.target)) { return; }
+          // Scroll-driven animations follow the visitor's own scrolling: leave them.
+          if (a.timeline && a.timeline !== document.timeline) { return; }
+          var tm = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null;
+          if (tm && tm.iterations === Infinity) {
+            touchOnce(a, function () { a.pause(); }, function () { if (a.playState === 'paused') { a.play(); } });
+          } else if (typeof CSSTransition !== 'function' || !(a instanceof CSSTransition)) {
+            a.finish();
+          }
+        } catch (e) { /* ignore */ }
+      });
+    }
+
+    // 2a. GSAP: pause endlessly repeating tweens/timelines; one-shot ones finish on their own.
+    var g = window.gsap;
+    if (g && g.globalTimeline && typeof g.globalTimeline.getChildren === 'function') {
+      try {
+        g.globalTimeline.getChildren(true, true, true).forEach(function (tw) {
+          if (typeof tw.repeat === 'function' && tw.repeat() === -1 && !tw.paused()) {
+            touchOnce(tw, function () { tw.pause(); }, function () { tw.resume(); });
+          }
+        });
+      } catch (e) { /* ignore */ }
+    }
+
+    /* 2b. jQuery effects are deliberately NOT switched off via jQuery.fx.off: a
+       self-repeating .animate() chain then completes synchronously and loops
+       forever, freezing the page. They animate through the style attribute, so
+       layer 3 holds them still instead. */
+
+    // 2c. Slider autoplay — only sliders that are actually auto-playing.
+    each('.swiper, .swiper-container', function (el) {
+      var s = el.swiper;
+      if (s && s.autoplay && s.autoplay.running) { touchOnce(el, function () { s.autoplay.stop(); }, function () { s.autoplay.start(); }); }
+    });
+    if ($ && $.fn) {
+      each('.slick-initialized', function (el) {
+        var sl = el.slick;
+        if (sl && sl.options && sl.options.autoplay && !sl.paused) {
+          touchOnce(el, function () { $(el).slick('slickPause'); }, function () { $(el).slick('slickPlay'); });
+        }
+      });
+      each('.owl-carousel.owl-loaded', function (el) {
+        var o = $(el).data('owl.carousel');
+        if (o && o.settings && o.settings.autoplay) {
+          touchOnce(el, function () { $(el).trigger('stop.owl.autoplay'); }, function () { $(el).trigger('play.owl.autoplay'); });
+        }
+      });
+    }
+    each('.carousel', function (el) {
+      var bs = window.bootstrap && window.bootstrap.Carousel && window.bootstrap.Carousel.getInstance
+        ? window.bootstrap.Carousel.getInstance(el) : null;
+      if (bs && bs._interval) { touchOnce(el, function () { bs.pause(); }, function () { bs.cycle(); }); return; }
+      var bs4 = $ && $.fn && $.fn.carousel ? $(el).data('bs.carousel') : null;
+      if (bs4 && bs4._interval) { touchOnce(el, function () { $(el).carousel('pause'); }, function () { $(el).carousel('cycle'); }); }
+    });
+    if (window.Flickity && typeof window.Flickity.data === 'function') {
+      each('.flickity-enabled', function (el) {
+        var f = window.Flickity.data(el);
+        if (f && f.player && f.player.state === 'playing') { touchOnce(el, function () { f.stopPlayer(); }, function () { f.playPlayer(); }); }
+      });
+    }
+
+    // 2d. Lottie / bodymovin players.
+    var lot = window.lottie || window.bodymovin;
+    if (lot && typeof lot.freeze === 'function') { touchOnce(lot, function () { lot.freeze(); }, function () { lot.unfreeze(); }); }
+
+    // 2e. SVG SMIL animations and <marquee>.
+    each('svg', function (svg) {
+      if (typeof svg.pauseAnimations === 'function' && !svg.animationsPaused()
+        && svg.querySelector('animate,animateTransform,animateMotion,set') && !inWidget(svg)) {
+        touchOnce(svg, function () { svg.pauseAnimations(); }, function () { svg.unpauseAnimations(); });
+      }
+    });
+    each('marquee', function (m) {
+      if (typeof m.stop === 'function') { touchOnce(m, function () { m.stop(); }, function () { m.start(); }); }
+    });
+  }
+
+  function each(sel, fn) {
+    var list;
+    try { list = document.querySelectorAll(sel); } catch (e) { return; }
+    for (var i = 0; i < list.length; i++) { try { fn(list[i]); } catch (e2) { /* ignore */ } }
   }
 
   /* Bionic reading: bold the leading part of each word. Reversible. */
@@ -579,4 +1031,10 @@
       }
     });
   }
+  /* Started last on purpose: a deferred or late-injected script runs when the
+     document is no longer 'loading', so init() would run synchronously — before
+     the `var x = …` initialisers further down this file (mute/motion state) had
+     executed, leaving them undefined. */
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); }
+  else { init(); }
 })();

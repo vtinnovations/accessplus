@@ -17,6 +17,7 @@ use Contao\CoreBundle\DependencyInjection\Attribute\AsHook;
 use Contao\LayoutModel;
 use Contao\PageModel;
 use Symfony\Component\HttpFoundation\RequestStack;
+use VTInnovations\AccessPlus\I18n\Text;
 use VTInnovations\AccessPlus\Simplify\SimplifyService;
 use VTInnovations\AccessPlus\State\RuntimeConfig;
 use VTInnovations\AccessPlus\State\SiteStatusProvider;
@@ -34,7 +35,7 @@ use VTInnovations\AccessPlus\State\SiteStatusProvider;
  */
 final class SimpleSwitchInjector
 {
-    private const ASSET_VERSION = '1.15.1';
+    private const ASSET_VERSION = '1.15.2';
     private const COOKIE = 'accessplus_simple';
 
     public function __construct(
@@ -78,14 +79,45 @@ final class SimpleSwitchInjector
         $assetBase = $base . '/bundles/vtinnovationsaccessplus/';
         $v = '?v=' . self::ASSET_VERSION;
 
+        // Localised UI strings for the switch, as a JSON payload on the mount div's
+        // data-i18n attribute (no inline script → CSP-safe), mirroring the overlay.
+        $dataI18n = $this->esc((string) json_encode(
+            $this->simpleI18n(),
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT,
+        ));
+
         $GLOBALS['TL_BODY'][] = '<link rel="stylesheet" href="' . $this->esc($assetBase . 'accessplus-simple.css' . $v) . '">'
             . '<div id="accessplus-simple-root"'
             . ' data-registers="' . $this->esc(implode(',', $registers)) . '"'
             . ' data-active="' . $this->esc($active) . '"'
             . ' data-button="' . ($showButton ? '1' : '0') . '"'
             . ' data-overlay="' . ($showOverlay ? '1' : '0') . '"'
-            . ' data-cookie="' . self::COOKIE . '"></div>'
+            . ' data-cookie="' . self::COOKIE . '"'
+            . ' data-i18n="' . $dataI18n . '"></div>'
             . '<script src="' . $this->esc($assetBase . 'accessplus-simple.js' . $v) . '" defer></script>';
+    }
+
+    /**
+     * Localised strings for the frontend switch: register labels (reused from the
+     * backend catalogue) plus the switch's own UI texts. The JS merges these over
+     * its built-in German defaults, so a missing key never breaks the switch.
+     *
+     * @return array{labels: array<string, string>, ui: array<string, string>}
+     */
+    private function simpleI18n(): array
+    {
+        $labels = [
+            '' => Text::get('simple.register_none'),
+            'einfach' => Text::get('simple.register_einfach'),
+            'leicht' => Text::get('simple.register_leicht'),
+        ];
+
+        $ui = [];
+        foreach (['note', 'back_btn', 'button_label', 'embed_heading'] as $key) {
+            $ui[$key] = Text::get('simple_ui.' . $key);
+        }
+
+        return ['labels' => $labels, 'ui' => $ui];
     }
 
     private function esc(string $value): string

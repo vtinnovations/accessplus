@@ -17,6 +17,7 @@ use Contao\CoreBundle\DependencyInjection\Attribute\AsHook;
 use Contao\LayoutModel;
 use Contao\PageModel;
 use Symfony\Component\HttpFoundation\RequestStack;
+use VTInnovations\AccessPlus\I18n\Text;
 use VTInnovations\AccessPlus\Overlay\OverlayFeatures;
 use VTInnovations\AccessPlus\State\RuntimeConfig;
 use VTInnovations\AccessPlus\State\SiteStatusProvider;
@@ -37,7 +38,7 @@ use VTInnovations\AccessPlus\State\SiteStatusProvider;
 final class OverlayInjectionListener
 {
     /** Bump when overlay CSS/JS changes (cache-bust via ?v= in TL_BODY). */
-    private const ASSET_VERSION = '1.25.7';
+    private const ASSET_VERSION = '1.25.11';
 
     public function __construct(
         private readonly RuntimeConfig $runtimeConfig,
@@ -54,8 +55,10 @@ final class OverlayInjectionListener
         $rootId = (int) $page->rootId;
 
         // Scope gate: without a licence for this root the page is delivered
-        // exactly as Contao would deliver it without this bundle.
-        if (!$this->siteStatus->isFullyLicensed($rootId)) {
+        // exactly as Contao would deliver it without this bundle. The comfort
+        // overlay is part of BOTH Demo and Pro (it is purely client-side and
+        // calls no server endpoint), so any active licence enables it.
+        if (!$this->siteStatus->isActive($rootId)) {
             return;
         }
 
@@ -82,11 +85,52 @@ final class OverlayInjectionListener
         $assetBase = $base . '/bundles/vtinnovationsaccessplus/';
         $v = '?v=' . self::ASSET_VERSION;
 
+        // Localised UI strings for the frontend widget. Travel as a JSON payload on
+        // the mount div's data-i18n attribute (no inline script → CSP-safe). Built
+        // from the bundle's language files, so the widget follows the page language
+        // with English as the fallback — exactly like the backend.
+        $dataI18n = $this->esc((string) json_encode(
+            $this->overlayI18n(),
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT,
+        ));
+
         $GLOBALS['TL_BODY'][] = '<link rel="stylesheet" href="' . $this->esc($assetBase . 'accessplus-overlay.css' . $v) . '">'
             . '<div id="accessplus-overlay-root" data-features="' . $dataFeatures . '"'
             . ' data-color="' . $this->esc($color) . '"'
-            . ' data-position="' . $this->esc($position) . '"></div>'
+            . ' data-position="' . $this->esc($position) . '"'
+            . ' data-i18n="' . $dataI18n . '"></div>'
             . '<script src="' . $this->esc($assetBase . 'accessplus-overlay.js' . $v) . '" defer></script>';
+    }
+
+    /**
+     * Localised strings for the frontend comfort overlay: feature/group labels
+     * (reused from the backend catalogue) plus the widget's own UI texts. The
+     * JS merges these over its built-in defaults, so a missing key never breaks
+     * the widget.
+     *
+     * @return array{labels: array<string, string>, groups: array<string, string>, ui: array<string, string>}
+     */
+    private function overlayI18n(): array
+    {
+        $labels = [];
+        $groups = [];
+        foreach (OverlayFeatures::groups() as $groupKey => [$groupLabel, $features]) {
+            $groups[$groupKey] = $groupLabel;
+            foreach ($features as $id => $label) {
+                $labels[$id] = $label;
+            }
+        }
+
+        $ui = [];
+        foreach ([
+            'title', 'note', 'close', 'reset', 'standard', 'step_dec', 'step_inc',
+            'linknav_placeholder', 'align_left', 'align_center', 'align_right',
+            'tts_hint', 'mute_hint',
+        ] as $key) {
+            $ui[$key] = Text::get('overlay_ui.' . $key);
+        }
+
+        return ['labels' => $labels, 'groups' => $groups, 'ui' => $ui];
     }
 
     private function esc(string $value): string

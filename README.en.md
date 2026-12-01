@@ -60,8 +60,8 @@ signed licence key:
 
 - **Demo** — deliberately limited: AI alt text up to a cumulative 25 images,
   frontend page scan (axe-core) up to a cumulative 15 pages, and only the
-  first 30 axe issues are ever stored/shown. Every other feature below stays
-  off under Demo.
+  first 30 axe issues are ever stored/shown, plus the comfort overlay. Every
+  other feature below stays off under Demo.
 - **Yearly** — the full feature set below, while the signed licence term is
   valid.
 - **Lifetime** — the full feature set below, permanently (no commercial
@@ -72,7 +72,7 @@ signed licence key:
 | AI alt text | Demo (25 images cumulative) or full (unlimited), additionally **conditional** on a configured AI access |
 | Frontend scan (axe-core) + axe results | Demo (15 pages cumulative, first 30 issues shown) or full (unlimited) |
 | Database linter ("Scan now"), dashboard/score, ARIA names, AI subtitles, plain/easy language | Yearly/Lifetime only |
-| Overlay (comfort widget) | Yearly/Lifetime only |
+| Overlay (comfort widget) | Demo, Yearly and Lifetime |
 | Statement & feedback channel (frontend modules) | Yearly/Lifetime only |
 | PDF check | Yearly/Lifetime only, **conditional** on `smalot/pdfparser` (mandatory Composer dependency, always installed) |
 | Monitoring (CLI/cron/save hook) | Yearly/Lifetime only |

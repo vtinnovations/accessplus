@@ -219,8 +219,9 @@ im Einstellungen-Tab gibt es bewusst keine zweite Lizenzverwaltung.
     begrenzt: KI-Alt-Text bis **kumulativ 25 Bilder**, Frontend-Seitenscan
     (axe) bis **kumulativ 15 Seiten**, und von den gefundenen axe-Befunden
     werden serverseitig nur die **ersten 30** überhaupt gespeichert/angezeigt.
+    Das Komfort-Overlay ist in Demo ebenfalls enthalten.
     Jede andere Bundle-Funktion (ARIA-Fixes, PDF-Prüfung, Untertitel,
-    Einfache Sprache, Komfort-Overlay, Barrierefreiheits­erklärung,
+    Einfache Sprache, Barrierefreiheits­erklärung,
     Feedback-Kanal, Monitoring, der Datenbank-Scan „Jetzt scannen") bleibt in
     Demo **aus**. Die Zähler sind dauerhaft (Datei je Startpunkt bzw.
     installationsweit für den Alt-Text-Zähler), werden **nie** durch
@@ -296,7 +297,8 @@ Standard.
 | Datenbank-Voll-Scan / Datenbank-Analyse / ARIA-Ingest / Vorschau | HTTP 403, keine Datenänderung | **ebenfalls** HTTP 403 — das sind Pro-Funktionen, kein Demo-Umfang |
 | Datenbank-Linter | schreibt keine Befunde für nicht voll-lizenzierte Startpunkte und ändert deren vorhandene Befunde nicht | dito — Demo allein zählt hierfür nicht als voll lizenziert |
 | CLI-Commands, Cron, Monitoring (außer Alt-Text-Command) | brechen mit Hinweis ab | dito |
-| Overlay, Einfache Sprache, Untertitel-`<track>`, ARIA-Injektion | keine Ausgabe, Contao-Standardseite | dito — Pro-Funktionen |
+| Komfort-Overlay | keine Ausgabe, Contao-Standardseite | **wird angezeigt** (wenn für den Startpunkt aktiviert) — Teil der Demo |
+| Einfache Sprache, Untertitel-`<track>`, ARIA-Injektion | keine Ausgabe, Contao-Standardseite | dito — Pro-Funktionen |
 | Frontend-Module (Erklärung, Meldekanal, Umschalter) | rendern nichts | dito |
 | Meldungen-Posteingang | nur lesbar — eingegangene Meldungen werden nie versteckt oder gelöscht | dito |
 

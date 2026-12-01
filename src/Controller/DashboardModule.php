@@ -458,8 +458,8 @@ final class DashboardModule
 
         foreach (\array_slice($items, 0, self::COLUMN_CAP) as $finding) {
             $rule = str_starts_with((string) $finding->checkId, 'axe:') ? substr((string) $finding->checkId, 4) : '';
-            $german = $rule !== '' ? \VTInnovations\AccessPlus\Frontend\AxeMessages::german($rule) : null;
-            $title = $german['title'] ?? (string) $finding->message;
+            $explained = $rule !== '' ? \VTInnovations\AccessPlus\Frontend\AxeMessages::localized($rule) : null;
+            $title = $explained['title'] ?? (string) $finding->message;
             $sev = \VTInnovations\AccessPlus\Check\Severity::tryFrom((string) $finding->severity);
 
             $html .= '<div style="padding:6px 0;border-bottom:1px solid rgba(128,128,128,.15);">';

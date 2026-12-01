@@ -75,6 +75,13 @@ final class HubModule
 
         $root = $gate;
 
+        // Pro-only tabs: a Demo licence reaches the hub, but must not run the
+        // PDF check or AI subtitle / plain-language work. Checked BEFORE the
+        // module is built, so its POST handler (scan/generate/approve) never runs.
+        if (!HubTabPolicy::mayOpen($tab, $this->service(SiteStatusProvider::class)->forRoot($root))) {
+            return $this->wrap($this->tabBar($tab, $root) . $this->rootBar($tab, $root) . $this->proOnlyNotice());
+        }
+
         $class = self::TABS[$tab][1];
         $module = new $class();
         $inner = $module->generate(); // handles its own POST/PRG; returns wrapped HTML
@@ -172,6 +179,16 @@ final class HubModule
         }
 
         return $html . '</ul>';
+    }
+
+    private function proOnlyNotice(): string
+    {
+        $html = '<div id="tl_buttons"></div>';
+        $html .= $this->flashMessages();
+        $html .= '<h1>' . $this->esc($this->trans('hub.pro_only_title')) . '</h1>';
+        $html .= '<div class="tl_message"><p class="tl_info">' . $this->esc($this->trans('hub.pro_only_body')) . '</p></div>';
+
+        return $html;
     }
 
     /**

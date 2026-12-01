@@ -42,9 +42,10 @@ use VTInnovations\AccessPlus\State\UsageLedger;
  * Licensing (one of the three permitted Demo operations):
  *   - no active licence anywhere → blocked outright, the ONLY server-side gate
  *     for this operation (the BE_MOD screen has none of its own);
- *   - at least one fully-licensed (Pro — Yearly or Lifetime) root → unlimited,
- *     exactly the previous behaviour;
- *   - Demo only → generation continues, but each image that is actually about
+ *   - at least one fully-licensed root (Pro — Yearly or Lifetime, without
+ *     `license_is_demo`) → unlimited, exactly the previous behaviour;
+ *   - Demo only (see {@see \VTInnovations\AccessPlus\State\SiteStatus::isDemo()})
+ *     → generation continues, but each image that is actually about
  *     to be persisted first reserves one unit of the cumulative 25-image
  *     allowance from {@see UsageLedger}; once that allowance is spent the
  *     batch stops immediately, regardless of the requested $limit. Alt-text
@@ -80,7 +81,9 @@ final class AltSuggestionService
         }
 
         // Demo-only installs never exceed the cumulative 25-image allowance,
-        // whatever limit was requested.
+        // whatever limit was requested. A Pro flagged `license_is_demo` is a
+        // Demo here (it is not fully licensed); any real Pro licence on the
+        // install keeps generation unlimited.
         $demoOnly = !$this->siteStatus->hasAnyFullyLicensed();
         if ($demoOnly) {
             $remaining = $this->usageLedger->remaining(

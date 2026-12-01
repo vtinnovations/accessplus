@@ -19,6 +19,7 @@ use Symfony\Component\HttpFoundation\Request;
 use VTInnovations\AccessPlus\Exchange\DeferredSignals;
 use VTInnovations\AccessPlus\Security\PackageRejected;
 use VTInnovations\AccessPlus\State\BackendSessionClaim;
+use VTInnovations\AccessPlus\State\PackageDisplay;
 use VTInnovations\AccessPlus\State\RootScope;
 use VTInnovations\AccessPlus\State\SiteRegistrar;
 use VTInnovations\AccessPlus\State\SiteState;
@@ -208,14 +209,12 @@ final class RootRegistrationSection
 
             if ($status->isDemo()) {
                 $ledger = $this->service(UsageLedger::class);
-                $altUsed = $ledger->used(0, 'alt_images');
-                $pagesUsed = $ledger->used($status->rootId, 'pages_scanned');
                 $rows[$this->trans('license.demo_alt_usage_label')] = $this->trans('license.demo_usage_value', [
-                    'used' => $altUsed,
+                    'used' => $ledger->used(0, 'alt_images'),
                     'limit' => SiteStatusProvider::DEMO_ALT_IMAGE_LIMIT,
                 ]);
                 $rows[$this->trans('license.demo_pages_usage_label')] = $this->trans('license.demo_usage_value', [
-                    'used' => $pagesUsed,
+                    'used' => $ledger->used($status->rootId, 'pages_scanned'),
                     'limit' => SiteStatusProvider::DEMO_PAGE_SCAN_LIMIT,
                 ]);
             }
@@ -271,17 +270,19 @@ final class RootRegistrationSection
     }
 
     /**
-     * Administrator-facing package label. `license_package` alone only says
-     * Demo vs. Pro; Yearly vs. Lifetime is derived from the existing signed
-     * `license_lifetime` flag, exactly as {@see SiteStatusProvider} evaluates it.
+     * Administrator-facing package label: exactly Free, Pro or Demo, resolved
+     * by the display-only {@see PackageDisplay}. The term (Yearly / Lifetime)
+     * is not the package — the "valid until" row already shows it. An empty
+     * package (an authentic withdrawn state) renders the usual empty marker.
      */
     private function packageLabel(SiteStatus $status): string
     {
-        if ($status->package === 'demo') {
-            return $this->trans('license.package_demo');
-        }
-
-        return $status->lifetime ? $this->trans('license.package_lifetime') : $this->trans('license.package_yearly');
+        return match (PackageDisplay::forStatus($status)) {
+            PackageDisplay::DEMO => $this->trans('license.package_demo'),
+            PackageDisplay::FREE => $this->trans('license.package_free'),
+            PackageDisplay::PRO => $this->trans('license.package_pro'),
+            null => '—',
+        };
     }
 
     private function stateText(SiteStatus $status): string

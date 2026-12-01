@@ -18,6 +18,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\RequestStack;
 use VTInnovations\AccessPlus\Security\SealedPackageReader;
 use VTInnovations\AccessPlus\State\DomainInventory;
+use VTInnovations\AccessPlus\State\PackageDisplay;
 use VTInnovations\AccessPlus\State\RegistrationStore;
 use VTInnovations\AccessPlus\State\RootScope;
 use VTInnovations\AccessPlus\State\SiteState;
@@ -471,6 +472,234 @@ final class SiteStatusProviderTest extends TestCase
         $envelope = $this->factory->envelope($bytes, (int) $document['license_version']);
 
         (new RegistrationStore($this->projectDir))->commit($rootId, $bytes, $envelope, static fn () => null);
+    }
+
+    // ---- Package label (display only): `license_is_demo` --------------------
+
+    public function testDemoFlagOnProPackageDisplaysDemo(): void
+    {
+        $status = $this->provider()->evaluate($this->factory->document(['license_is_demo' => true]), 5);
+
+        self::assertSame(SiteState::Active, $status->state);
+        self::assertTrue($status->licenseIsDemo);
+        self::assertSame(PackageDisplay::DEMO, PackageDisplay::forStatus($status));
+    }
+
+    /**
+     * A demo is a time-limited Pro: package `pro` + flag. It is active, but it
+     * is a Demo and NOT fully licensed, so every Pro-only gate stays closed and
+     * the Demo allowances apply.
+     */
+    public function testDemoFlagOnProIsDemoNotFullyLicensed(): void
+    {
+        $status = $this->provider()->evaluate($this->factory->document(['license_is_demo' => true]), 5);
+
+        self::assertSame('pro', $status->package);
+        self::assertTrue($status->isActive());
+        self::assertTrue($status->isDemo());
+        self::assertFalse($status->isFullyLicensed());
+    }
+
+    public function testDemoFlagOnLifetimeProIsStillDemo(): void
+    {
+        $status = $this->provider()->evaluate($this->factory->document([
+            'license_is_demo' => true,
+            'license_lifetime' => true,
+            'license_expires_at' => null,
+        ]), 5);
+
+        self::assertTrue($status->isDemo());
+        self::assertFalse($status->isFullyLicensed());
+    }
+
+    public function testProWithoutFlagDisplaysPro(): void
+    {
+        $status = $this->provider()->evaluate($this->factory->document(), 5);
+
+        self::assertFalse($status->licenseIsDemo);
+        self::assertSame(PackageDisplay::PRO, PackageDisplay::forStatus($status));
+    }
+
+    public function testDemoPackageWithoutFlagDisplaysDemo(): void
+    {
+        $status = $this->provider()->evaluate($this->factory->document(['license_package' => 'demo']), 5);
+
+        self::assertFalse($status->licenseIsDemo);
+        self::assertSame(PackageDisplay::DEMO, PackageDisplay::forStatus($status));
+    }
+
+    /**
+     * Lifetime is a term, not a package: a lifetime Pro shows "Pro".
+     */
+    public function testLifetimeProWithoutFlagDisplaysProNotLifetime(): void
+    {
+        $status = $this->provider()->evaluate($this->factory->document([
+            'license_lifetime' => true,
+            'license_expires_at' => null,
+        ]), 5);
+
+        self::assertTrue($status->lifetime);
+        self::assertSame(PackageDisplay::PRO, PackageDisplay::forStatus($status));
+    }
+
+    /**
+     * A free fallback (lapsed Pro re-issued as free, server drops the flag) is
+     * never Demo. This bundle does not accept `free` as a package, so the
+     * state is Invalid and the row is not rendered; the resolver still says
+     * Free, never Demo, and the free-fallback flag is not read as a demo hint.
+     */
+    public function testFreeFallbackIsFreeNeverDemo(): void
+    {
+        $status = $this->provider()->evaluate($this->factory->document([
+            'license_package' => 'free',
+            'free_available' => true,
+        ]), 5);
+
+        self::assertSame(SiteState::Invalid, $status->state);
+        self::assertSame('package_not_permitted', $status->reason);
+        self::assertFalse($status->licenseIsDemo);
+        self::assertSame(PackageDisplay::FREE, PackageDisplay::resolve('free', $status->licenseIsDemo));
+    }
+
+    /**
+     * @dataProvider nonTrueDemoFlags
+     */
+    public function testNonTrueDemoFlagFallsBackToPackageString(mixed $flag): void
+    {
+        $pro = $this->provider()->evaluate($this->factory->document(['license_is_demo' => $flag]), 5);
+        self::assertSame(SiteState::Active, $pro->state);
+        self::assertFalse($pro->licenseIsDemo);
+        self::assertSame(PackageDisplay::PRO, PackageDisplay::forStatus($pro));
+
+        $demo = $this->provider()->evaluate($this->factory->document([
+            'license_is_demo' => $flag,
+            'license_package' => 'demo',
+        ]), 5);
+        self::assertSame(SiteState::Active, $demo->state);
+        self::assertSame(PackageDisplay::DEMO, PackageDisplay::forStatus($demo));
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function nonTrueDemoFlags(): iterable
+    {
+        yield 'false' => [false];
+        yield 'null' => [null];
+        yield 'string yes' => ['yes'];
+        yield 'string true' => ['true'];
+        yield 'int 1' => [1];
+    }
+
+    /**
+     * A payload without the key at all (every pre-flag licence) evaluates
+     * exactly as before.
+     */
+    public function testPayloadWithoutDemoKeyBehavesAsBefore(): void
+    {
+        $document = $this->factory->document();
+        self::assertArrayNotHasKey('license_is_demo', $document);
+
+        $status = $this->provider()->evaluate($document, 5);
+
+        self::assertSame(SiteState::Active, $status->state);
+        self::assertSame('', $status->reason);
+        self::assertSame('pro', $status->package);
+        self::assertTrue($status->isFullyLicensed());
+        self::assertFalse($status->isDemo());
+        self::assertFalse($status->licenseIsDemo);
+    }
+
+    /**
+     * The flag is accepted through the full signed path (sign → store →
+     * reopen), not just by evaluate(): no field allowlist rejects it.
+     */
+    public function testSignedPackageCarryingTheFlagIsAccepted(): void
+    {
+        $provider = $this->provider('example.com', [
+            ['id' => 5, 'dns' => 'example.com', 'language' => 'de', 'title' => 'A', 'useSSL' => 1],
+        ]);
+
+        $this->store(5, $this->factory->document(['license_is_demo' => true]));
+
+        $status = $provider->forRoot(5);
+
+        self::assertSame(SiteState::Active, $status->state);
+        self::assertTrue($status->licenseIsDemo);
+        self::assertSame(PackageDisplay::DEMO, PackageDisplay::forStatus($status));
+    }
+
+    // ---- Demo entitlement (package `demo` OR `license_is_demo`) ------------
+
+    public function testDemoCoversBothDemoForms(): void
+    {
+        $flagged = $this->provider()->evaluate($this->factory->document(['license_is_demo' => true]), 5);
+        self::assertTrue($flagged->isDemo());
+        self::assertFalse($flagged->isFullyLicensed());
+
+        $legacy = $this->provider()->evaluate($this->factory->document(['license_package' => 'demo']), 5);
+        self::assertTrue($legacy->isDemo());
+        self::assertFalse($legacy->isFullyLicensed());
+
+        $pro = $this->provider()->evaluate($this->factory->document(), 5);
+        self::assertFalse($pro->isDemo());
+        self::assertTrue($pro->isFullyLicensed());
+    }
+
+    /**
+     * @dataProvider nonTrueDemoFlags
+     */
+    public function testNonTrueDemoFlagKeepsProFullyLicensed(mixed $flag): void
+    {
+        $status = $this->provider()->evaluate($this->factory->document(['license_is_demo' => $flag]), 5);
+
+        self::assertFalse($status->isDemo());
+        self::assertTrue($status->isFullyLicensed());
+    }
+
+    /**
+     * A free-fallback flag is never read as a demo hint.
+     */
+    public function testFreeAvailableFlagDoesNotMakeProADemo(): void
+    {
+        $status = $this->provider()->evaluate($this->factory->document(['free_available' => true]), 5);
+
+        self::assertFalse($status->isDemo());
+        self::assertTrue($status->isFullyLicensed());
+    }
+
+    public function testExpiredDemoIsNotAnActiveDemoLicence(): void
+    {
+        $status = $this->provider()->evaluate($this->factory->document([
+            'license_is_demo' => true,
+            'license_starts_at' => time() - 10 * 86400,
+            'license_expires_at' => time() - 86400,
+        ]), 5);
+
+        self::assertFalse($status->isActive());
+        self::assertFalse($status->isDemo());
+        self::assertFalse($status->isFullyLicensed());
+    }
+
+    /**
+     * The install-wide checks the CLI commands, monitor, linter, feedback
+     * inbox and ALT allowance use: a flagged demo root counts as active, but
+     * not as fully licensed.
+     */
+    public function testFlaggedDemoRootIsActiveButNotFullyLicensed(): void
+    {
+        $this->store(5, $this->factory->document(['license_is_demo' => true]));
+        $provider = $this->provider();
+
+        self::assertTrue($provider->isActive(5));
+        self::assertFalse($provider->isFullyLicensed(5));
+        self::assertSame([5], $provider->activeRootIds());
+        self::assertSame([], $provider->fullyLicensedRootIds());
+        self::assertFalse($provider->hasAnyFullyLicensed());
+
+        $this->store(5, $this->factory->document(['license_version' => 8]));
+        $provider = $this->provider();
+        self::assertTrue($provider->hasAnyFullyLicensed(), 'a real Pro re-issue lifts it');
     }
 
     /**

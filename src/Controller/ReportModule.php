@@ -157,18 +157,18 @@ final class ReportModule
         if ((int) $finding->occurrences > 1) {
             $html .= ' <span style="color:#c0392b;font-weight:bold;">' . $this->esc($this->trans('common.occurrences_pages', ['count' => (int) $finding->occurrences])) . '</span>';
         }
-        // axe ships English text; show a German explanation for known rules.
+        // axe ships English text; show a localised explanation for known rules.
         $message = (string) $finding->message;
         $suggestion = (string) ($finding->suggestion ?? '');
         if (str_starts_with((string) $finding->checkId, 'axe:')) {
-            $german = \VTInnovations\AccessPlus\Frontend\AxeMessages::german(substr((string) $finding->checkId, 4));
-            if ($german !== null) {
-                $message = $german['title'];
+            $explained = \VTInnovations\AccessPlus\Frontend\AxeMessages::localized(substr((string) $finding->checkId, 4));
+            if ($explained !== null) {
+                $message = $explained['title'];
                 $help = '';
                 if (preg_match('#https?://\S+#', $suggestion, $m) === 1) {
-                    $help = "\nMehr: " . $m[0];
+                    $help = "\n" . $this->trans('common.more_link') . ' ' . $m[0];
                 }
-                $suggestion = $german['hint'] . $help;
+                $suggestion = $explained['hint'] . $help;
             }
         }
 

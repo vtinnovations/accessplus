@@ -61,8 +61,8 @@ echten aktivierten, signierten Lizenzschlüssel:
 
 - **Demo** — absichtlich begrenzt: KI-Alt-Text bis kumulativ 25 Bilder,
   Frontend-Seitenscan (axe-core) bis kumulativ 15 Seiten, von den axe-Befunden
-  werden nur die ersten 30 überhaupt gespeichert/angezeigt. Jede andere
-  Funktion unten bleibt in Demo aus.
+  werden nur die ersten 30 überhaupt gespeichert/angezeigt, dazu das
+  Komfort-Overlay. Jede andere Funktion unten bleibt in Demo aus.
 - **Jährlich** — der volle Funktionsumfang unten, solange die signierte
   Laufzeit gültig ist.
 - **Lifetime** — der volle Funktionsumfang unten, dauerhaft (kein
@@ -74,7 +74,7 @@ echten aktivierten, signierten Lizenzschlüssel:
 | KI-Alt-Texte | Demo (kumulativ 25 Bilder) oder voll (unbegrenzt), zusätzlich **Bedingt** auf einen konfigurierten KI-Zugang |
 | Frontend-Scan (axe-core) + axe-Befunde | Demo (kumulativ 15 Seiten, erste 30 Befunde) oder voll (unbegrenzt) |
 | Datenbank-Linter („Jetzt scannen"), Dashboard/Score, ARIA-Namen, KI-Untertitel, Einfache/Leichte Sprache | Nur Jährlich/Lifetime |
-| Overlay (Komfort-Widget) | Nur Jährlich/Lifetime |
+| Overlay (Komfort-Widget) | Demo, Jährlich und Lifetime |
 | Erklärung & Meldekanal (Frontend-Module) | Nur Jährlich/Lifetime |
 | PDF-Prüfung | Nur Jährlich/Lifetime, **Bedingt** auf `smalot/pdfparser` (Composer-Pflichtabhängigkeit, immer installiert) |
 | Monitoring (CLI/Cron/Save-Hook) | Nur Jährlich/Lifetime |

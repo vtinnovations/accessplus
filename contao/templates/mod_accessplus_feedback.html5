@@ -24,7 +24,7 @@ $v = $this->values;
     <?php endif; ?>
 
     <form method="post">
-      <input type="hidden" name="REQUEST_TOKEN" value="{{request_token}}">
+      <input type="hidden" name="REQUEST_TOKEN" value="<?= isset($this->requestToken) ? $this->requestToken : '{{request_token}}' ?>">
       <input type="hidden" name="accessplus_feedback" value="1">
       <div style="position:absolute;left:-9999px;" aria-hidden="true">
         <label><?= $e($t('feedback_form.honeypot_label')) ?> <input type="text" name="website" tabindex="-1" autocomplete="off"></label>

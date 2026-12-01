@@ -63,11 +63,11 @@ final class HighlightController
         $selector = (string) $finding->elementLabel;
         $message = (string) $finding->message;
 
-        // axe ships English text — show the German explanation for known rules.
+        // axe ships English text — show the localised explanation for known rules.
         if (str_starts_with((string) $finding->checkId, 'axe:')) {
-            $german = \VTInnovations\AccessPlus\Frontend\AxeMessages::german(substr((string) $finding->checkId, 4));
-            if ($german !== null) {
-                $message = $german['title'];
+            $explained = \VTInnovations\AccessPlus\Frontend\AxeMessages::localized(substr((string) $finding->checkId, 4));
+            if ($explained !== null) {
+                $message = $explained['title'];
             }
         }
 

@@ -44,6 +44,8 @@ $lang['hub']['license_required_title'] = 'Barrierefreiheit';
 $lang['hub']['license_required_body'] = 'Für diesen Startpunkt liegt keine gültige Lizenz vor. Die Funktionen dieses Bundles sind für ihn deaktiviert; Contao verhält sich unverändert.';
 $lang['hub']['license_manage_hint'] = 'Die Lizenz wird je Startpunkt hinterlegt: <em>%link%</em>.';
 $lang['hub']['license_manage_link'] = 'Seitenstruktur → Startpunkt bearbeiten → AccessPlus Licence management';
+$lang['hub']['pro_only_title'] = 'Nicht in der Demo-Lizenz enthalten';
+$lang['hub']['pro_only_body'] = 'Diese Funktion ist mit einer Jährlich- oder Lifetime-Lizenz verfügbar. Ihre Demo-Lizenz umfasst KI-Alt-Texte (25 Bilder), den Frontend-Scan (15 Seiten) und das Komfort-Overlay.';
 $lang['hub']['no_root_pages'] = 'Es ist noch kein Startpunkt angelegt.';
 $lang['hub']['choose_domain_title'] = 'Barrierefreiheit';
 $lang['hub']['choose_domain_body'] = 'Bitte eine lizenzierte Domain wählen:';
@@ -63,9 +65,9 @@ $lang['license']['domains_label'] = 'Domain(s) dieses Startpunkts';
 $lang['license']['no_domain_configured'] = '— (keine Domain konfiguriert)';
 $lang['license']['masked_key_label'] = 'Schlüssel';
 $lang['license']['package_label'] = 'Paket';
+$lang['license']['package_free'] = 'Free';
+$lang['license']['package_pro'] = 'Pro';
 $lang['license']['package_demo'] = 'Demo';
-$lang['license']['package_yearly'] = 'Jährlich';
-$lang['license']['package_lifetime'] = 'Lifetime';
 $lang['license']['valid_from_label'] = 'Gültig ab';
 $lang['license']['valid_until_label'] = 'Gültig bis';
 $lang['license']['lifetime_label'] = 'unbefristet';
@@ -109,6 +111,7 @@ $lang['license']['reason_default'] = 'Die Lizenz konnte nicht bestätigt werden.
 // ── Gemeinsam über mehrere Backend-Bildschirme ────────────────────────────
 $lang['common']['show_on_page'] = 'Auf der Seite zeigen →';
 $lang['common']['fix_now'] = 'Jetzt fixen ›';
+$lang['common']['more_link'] = 'Mehr:';
 $lang['common']['best_practice_badge'] = 'Best Practice';
 $lang['common']['best_practice_title'] = 'Empfehlung – kein WCAG/BFSG-Pflichtverstoß';
 $lang['common']['occurrences_pages'] = ' × %count% Seiten';
@@ -319,6 +322,26 @@ $lang['overlay_feature']['color_text'] = 'Textfarbe anpassen';
 $lang['overlay_feature']['color_title'] = 'Titelfarbe anpassen';
 $lang['overlay_feature']['color_link'] = 'Linkfarbe anpassen';
 $lang['overlay_feature']['color_bg'] = 'Hintergrundfarbe anpassen';
+
+// Komfort-Overlay-UI-Texte für das Frontend-Widget (accessplus-overlay.js liest sie
+// aus dem data-i18n-Attribut des Mount-Punkts; siehe OverlayInjectionListener).
+$lang['overlay_ui']['title'] = 'Anzeige-Einstellungen';
+$lang['overlay_ui']['note'] = 'Komfort-Optionen für die Darstellung. Kein Ersatz für barrierefreie Inhalte.';
+$lang['overlay_ui']['close'] = 'Schließen';
+$lang['overlay_ui']['reset'] = 'Alles zurücksetzen';
+$lang['overlay_ui']['standard'] = 'Standard';
+$lang['overlay_ui']['step_dec'] = '%s verringern';
+$lang['overlay_ui']['step_inc'] = '%s erhöhen';
+$lang['overlay_ui']['linknav_placeholder'] = 'Link wählen …';
+$lang['overlay_ui']['align_left'] = 'Links';
+$lang['overlay_ui']['align_center'] = 'Mitte';
+$lang['overlay_ui']['align_right'] = 'Rechts';
+$lang['overlay_ui']['tts_hint'] = 'Markieren Sie Text oder klicken Sie ein Element an, um es vorlesen zu lassen.';
+$lang['overlay_ui']['mute_hint'] = 'Medien werden stummgeschaltet.';
+$lang['simple_ui']['note'] = 'KI-Entwurf, von Menschen geprüft. Keine zertifizierte Leichte Sprache.';
+$lang['simple_ui']['back_btn'] = 'Zur Alltagssprache';
+$lang['simple_ui']['button_label'] = 'Sprache: %s';
+$lang['simple_ui']['embed_heading'] = 'Sprache';
 
 // ── Erklärung (Editor) ─────────────────────────────────────────────────────
 $lang['statement']['editor_title'] = 'Barrierefreiheit &ndash; Erklärung &amp; Meldekanal';

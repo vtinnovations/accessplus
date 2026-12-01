@@ -26,18 +26,22 @@ use VTInnovations\AccessPlus\Security\SealedPackageReader;
  * fallback of any kind. A root without an authentic, in-window, domain-matched
  * record simply gets Contao's default behaviour back:
  *
- *   - `demo`    — signed and activated, but deliberately narrow. {@see SiteStatus::isDemo()}
+ *   - Demo      — signed and activated, but deliberately narrow: either a `pro`
+ *                 package carrying the signed `license_is_demo === true` flag
+ *                 (the current server form — a time-limited Pro) or the legacy
+ *                 `demo` package string. {@see SiteStatus::isDemo()}
  *                 is true; feature boundaries that are NOT one of the three
  *                 explicitly permitted Demo operations must gate on
  *                 {@see SiteStatus::isFullyLicensed()} instead of {@see SiteStatus::isActive()}.
- *   - `pro` + `license_lifetime=false` — the Yearly package: full feature set
+ *   - `pro` (no demo flag) + `license_lifetime=false` — the Yearly package: full feature set
  *                 while the signed validity window holds, no silent Demo fallback
  *                 on expiry.
- *   - `pro` + `license_lifetime=true`  — the Lifetime package: full feature set,
+ *   - `pro` (no demo flag) + `license_lifetime=true`  — the Lifetime package: full feature set,
  *                 no commercial expiry, still fully subject to signature/domain/
  *                 revocation checks like every other package.
  *
- * `license_package` alone therefore only distinguishes Demo from Pro; Yearly vs.
+ * `license_package` alone therefore cannot tell Demo from Pro — the
+ * `license_is_demo` flag does. Yearly vs.
  * Lifetime is carried entirely in the existing signed `license_lifetime` /
  * `license_expires_at` fields, so no new wire field was introduced for it.
  *
@@ -349,6 +353,10 @@ final class SiteStatusProvider
             $key,
             \is_int($refreshRequiredAt) ? $refreshRequiredAt : null,
             \is_int($graceUntil) ? $graceUntil : null,
+            // Demo marker. Optional and only ever sent as `true`; absent, null
+            // or any non-boolean reads as "not a demo". Never required, never a
+            // reason to reject, and not part of the package allowlist.
+            ($document['license_is_demo'] ?? null) === true,
         );
     }
 

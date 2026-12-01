@@ -44,6 +44,8 @@ $lang['hub']['license_required_title'] = 'Accessibility';
 $lang['hub']['license_required_body'] = 'This site root has no valid licence. This bundle\'s features are disabled for it; Contao behaves exactly as it would without it.';
 $lang['hub']['license_manage_hint'] = 'The licence is stored per site root: <em>%link%</em>.';
 $lang['hub']['license_manage_link'] = 'Page structure → Edit site root → AccessPlus Licence management';
+$lang['hub']['pro_only_title'] = 'Not included in the Demo licence';
+$lang['hub']['pro_only_body'] = 'This feature is available with a Yearly or Lifetime licence. Your Demo licence includes AI alt text (25 images), the frontend scan (15 pages) and the comfort overlay.';
 $lang['hub']['no_root_pages'] = 'No site root has been created yet.';
 $lang['hub']['choose_domain_title'] = 'Accessibility';
 $lang['hub']['choose_domain_body'] = 'Please choose a licensed domain:';
@@ -63,9 +65,9 @@ $lang['license']['domains_label'] = 'Domain(s) of this site root';
 $lang['license']['no_domain_configured'] = '— (no domain configured)';
 $lang['license']['masked_key_label'] = 'Key';
 $lang['license']['package_label'] = 'Package';
+$lang['license']['package_free'] = 'Free';
+$lang['license']['package_pro'] = 'Pro';
 $lang['license']['package_demo'] = 'Demo';
-$lang['license']['package_yearly'] = 'Yearly';
-$lang['license']['package_lifetime'] = 'Lifetime';
 $lang['license']['valid_from_label'] = 'Valid from';
 $lang['license']['valid_until_label'] = 'Valid until';
 $lang['license']['lifetime_label'] = 'unlimited';
@@ -109,6 +111,7 @@ $lang['license']['reason_default'] = 'The licence could not be confirmed.';
 // ── Shared across several backend screens ─────────────────────────────────
 $lang['common']['show_on_page'] = 'Show on page →';
 $lang['common']['fix_now'] = 'Fix now ›';
+$lang['common']['more_link'] = 'More:';
 $lang['common']['best_practice_badge'] = 'Best practice';
 $lang['common']['best_practice_title'] = 'Recommendation – not a mandatory WCAG/BFSG violation';
 $lang['common']['occurrences_pages'] = ' × %count% pages';
@@ -319,6 +322,26 @@ $lang['overlay_feature']['color_text'] = 'Adjust text colour';
 $lang['overlay_feature']['color_title'] = 'Adjust title colour';
 $lang['overlay_feature']['color_link'] = 'Adjust link colour';
 $lang['overlay_feature']['color_bg'] = 'Adjust background colour';
+
+// Comfort-overlay UI strings consumed by the frontend widget (accessplus-overlay.js
+// reads them from the mount point's data-i18n payload; see OverlayInjectionListener).
+$lang['overlay_ui']['title'] = 'Display settings';
+$lang['overlay_ui']['note'] = 'Comfort options for display. Not a substitute for accessible content.';
+$lang['overlay_ui']['close'] = 'Close';
+$lang['overlay_ui']['reset'] = 'Reset all';
+$lang['overlay_ui']['standard'] = 'Default';
+$lang['overlay_ui']['step_dec'] = 'Decrease %s';
+$lang['overlay_ui']['step_inc'] = 'Increase %s';
+$lang['overlay_ui']['linknav_placeholder'] = 'Choose link …';
+$lang['overlay_ui']['align_left'] = 'Left';
+$lang['overlay_ui']['align_center'] = 'Center';
+$lang['overlay_ui']['align_right'] = 'Right';
+$lang['overlay_ui']['tts_hint'] = 'Select text or click an element to have it read aloud.';
+$lang['overlay_ui']['mute_hint'] = 'Media are muted.';
+$lang['simple_ui']['note'] = 'AI draft, reviewed by humans. Not certified Easy Language.';
+$lang['simple_ui']['back_btn'] = 'Back to everyday language';
+$lang['simple_ui']['button_label'] = 'Language: %s';
+$lang['simple_ui']['embed_heading'] = 'Language';
 
 // ── Statement (editor) ─────────────────────────────────────────────────────
 $lang['statement']['editor_title'] = 'Accessibility &ndash; Statement &amp; Feedback Channel';

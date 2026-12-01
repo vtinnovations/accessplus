@@ -223,9 +223,9 @@ place; the Settings tab deliberately has no second licence manager.
   - **Demo** — a real activated, signed licence, but deliberately narrow: AI
     alt text up to a cumulative **25 images**, frontend page scan (axe) up
     to a cumulative **15 pages**, and only the **first 30** axe issues found
-    are ever stored/shown server-side. Every other bundle feature (ARIA
-    fixes, PDF check, subtitles, plain language, comfort overlay,
-    accessibility statement, feedback channel, monitoring, the "Scan now"
+    are ever stored/shown server-side. The comfort overlay is included in
+    Demo as well. Every other bundle feature (ARIA fixes, PDF check,
+    subtitles, plain language, accessibility statement, feedback channel, monitoring, the "Scan now"
     database linter) stays **off** under Demo. The counters are durable
     (one file per root page, or install-wide for the alt-text counter),
     are **never** reset by logout/login, cache clearing, session expiry, or
@@ -295,7 +295,8 @@ bundle's features for that root and Contao's default behaviour returns.
 | Full scan / database analysis / ARIA ingest / preview | HTTP 403, no data change | **also** HTTP 403 — these are Pro features, not part of Demo |
 | Database linter | writes no findings for unlicensed root pages and does not change their existing findings | same — Demo alone does not count as fully licensed here |
 | CLI commands, cron, monitoring (except the alt-text command) | abort with a notice | same |
-| Overlay, plain language, subtitle `<track>`, ARIA injection | no output, default Contao page | same — Pro features |
+| Comfort overlay | no output, default Contao page | **shown** (when enabled for the root page) — part of Demo |
+| Plain language, subtitle `<track>`, ARIA injection | no output, default Contao page | same — Pro features |
 | Frontend modules (statement, feedback channel, switch) | render nothing | same |
 | Reports inbox | read-only — submitted reports are never hidden or deleted | same |
 
